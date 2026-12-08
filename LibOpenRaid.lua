@@ -69,11 +69,13 @@ local isExpansion_Dragonflight = function()
 end
 
 --don't load if it's not retail, emergencial patch due to classic and bcc stuff not transposed yet
-if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight()) then
+local isForever = gameVersion >= 16001 and gameVersion < 20000
+
+if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight() and not isForever) then
     return
 end
 
-if gameVersion < 100000 then
+if gameVersion < 100000 and not isForever then
     return
 end
 
@@ -102,6 +104,7 @@ end
 
     --locals
     local unpack = table.unpack or _G.unpack
+    local issecretvalue = issecretvalue or function() return false end
 
     openRaidLib.__errors = {} --/dump LibStub:GetLibrary("LibOpenRaid-1.0").__errors
 
@@ -1092,7 +1095,16 @@ end
 
         ["UNIT_SPELLCAST_SUCCEEDED"] = function(...)
             local unitId, castGUID, spellId = ...
+
+            if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                return
+            end
+
             C_Timer.After(0.1, function()
+                if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                    return
+                end
+
                 --some spells has many different spellIds, get the default
                 spellId = LIB_OPEN_RAID_SPELL_DEFAULT_IDS[spellId] or spellId
                 --trigger internal callbacks
@@ -1224,15 +1236,19 @@ end
             if (UnitIsUnit(unitId, "player")) then
                 openRaidLib.Schedules.NewUniqueTimer(1.1, function() openRaidLib.internalCallback.TriggerEvent("playerPetChange") end, "mainControl", "petStatus_Schedule")
                 --if the pet is alive, register to know when it dies
-                if (UnitExists("pet") and UnitHealth("pet") >= 1) then
-                    eventFrame:RegisterUnitEvent("UNIT_FLAGS", "pet")
+                if (UnitExists("pet")) then
+                    local petHealth = UnitHealth("pet")
+                    -- Keep listening if the current health is restricted.
+                    if (issecretvalue(petHealth) or petHealth >= 1) then
+                        eventFrame:RegisterUnitEvent("UNIT_FLAGS", "pet")
+                    end
                 end
             end
         end,
 
         ["UNIT_FLAGS"] = function(unitId)
             local petHealth = UnitHealth(unitId)
-            if (petHealth < 1) then
+            if (not issecretvalue(petHealth) and petHealth < 1) then
                 eventFrame:UnregisterEvent("UNIT_FLAGS")
                 openRaidLib.eventFunctions["UNIT_PET"]("player")
             end
@@ -3607,12 +3623,17 @@ local createLocalCooldownTracker = function()
         if (event == "UNIT_SPELLCAST_SUCCEEDED") then
             local unitId, castGUID, spellId = ...
 
+            -- Restricted spell IDs cannot be used as table keys.
+            if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                return
+            end
+
             --don't track spells casted by the player
             local bUnitIsThePlayer = UnitIsUnit(unitId, "player")
             if (not bUnitIsThePlayer) then
                 --get the caster name and check if it's a unit in the group
                 local casterName = GetUnitName(unitId, true)
-                if (casterName) then
+                if (not issecretvalue(casterName) and casterName) then
                     local unitInGroup = UnitInParty(unitId) or UnitInRaid(unitId)
                     if (unitInGroup) then
                         --check if the library has the spell in the list of cooldowns
