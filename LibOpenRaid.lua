@@ -69,11 +69,13 @@ local isExpansion_Dragonflight = function()
 end
 
 --don't load if it's not retail, emergencial patch due to classic and bcc stuff not transposed yet
-if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight()) then
+local isForever = gameVersion >= 16001 and gameVersion < 20000
+
+if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight() and not isForever) then
     return
 end
 
-if gameVersion < 100000 then
+if gameVersion < 100000 and not isForever then
     return
 end
 
