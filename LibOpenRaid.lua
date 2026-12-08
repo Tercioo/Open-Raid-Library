@@ -1095,7 +1095,16 @@ end
 
         ["UNIT_SPELLCAST_SUCCEEDED"] = function(...)
             local unitId, castGUID, spellId = ...
+
+            if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                return
+            end
+
             C_Timer.After(0.1, function()
+                if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                    return
+                end
+
                 --some spells has many different spellIds, get the default
                 spellId = LIB_OPEN_RAID_SPELL_DEFAULT_IDS[spellId] or spellId
                 --trigger internal callbacks
@@ -3614,12 +3623,17 @@ local createLocalCooldownTracker = function()
         if (event == "UNIT_SPELLCAST_SUCCEEDED") then
             local unitId, castGUID, spellId = ...
 
+            -- Restricted spell IDs cannot be used as table keys.
+            if (issecretvalue(unitId) or issecretvalue(spellId)) then
+                return
+            end
+
             --don't track spells casted by the player
             local bUnitIsThePlayer = UnitIsUnit(unitId, "player")
             if (not bUnitIsThePlayer) then
                 --get the caster name and check if it's a unit in the group
                 local casterName = GetUnitName(unitId, true)
-                if (casterName) then
+                if (not issecretvalue(casterName) and casterName) then
                     local unitInGroup = UnitInParty(unitId) or UnitInRaid(unitId)
                     if (unitInGroup) then
                         --check if the library has the spell in the list of cooldowns
