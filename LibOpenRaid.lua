@@ -3616,6 +3616,9 @@ local createLocalCooldownTracker = function()
 
             --don't track spells casted by the player
             local bUnitIsThePlayer = UnitIsUnit(unitId, "player")
+            if (issecretvalue and issecretvalue(bUnitIsThePlayer)) then
+                return
+            end
             if (not bUnitIsThePlayer) then
                 --get the caster name and check if it's a unit in the group
                 local casterName = GetUnitName(unitId, true)
