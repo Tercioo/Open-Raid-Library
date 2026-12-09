@@ -68,12 +68,14 @@ local isExpansion_Dragonflight = function()
 	end
 end
 
+local isForeverWow = gameVersion >= 16001 and gameVersion < 20000
+
 --don't load if it's not retail, emergencial patch due to classic and bcc stuff not transposed yet
-if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight()) then
+if (WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and not isExpansion_Dragonflight() and not isForeverWow) then
     return
 end
 
-if gameVersion < 100000 then
+if gameVersion < 100000 and not isForeverWow then
     return
 end
 
@@ -3607,8 +3609,16 @@ local createLocalCooldownTracker = function()
         if (event == "UNIT_SPELLCAST_SUCCEEDED") then
             local unitId, castGUID, spellId = ...
 
+            --Spell ids may be secret in instances; don't use them as table keys.
+            if (issecretvalue and issecretvalue(spellId)) then
+                return
+            end
+
             --don't track spells casted by the player
             local bUnitIsThePlayer = UnitIsUnit(unitId, "player")
+            if (issecretvalue and issecretvalue(bUnitIsThePlayer)) then
+                return
+            end
             if (not bUnitIsThePlayer) then
                 --get the caster name and check if it's a unit in the group
                 local casterName = GetUnitName(unitId, true)
