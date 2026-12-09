@@ -3609,6 +3609,11 @@ local createLocalCooldownTracker = function()
         if (event == "UNIT_SPELLCAST_SUCCEEDED") then
             local unitId, castGUID, spellId = ...
 
+            --Spell ids may be secret in instances; don't use them as table keys.
+            if (issecretvalue and issecretvalue(spellId)) then
+                return
+            end
+
             --don't track spells casted by the player
             local bUnitIsThePlayer = UnitIsUnit(unitId, "player")
             if (not bUnitIsThePlayer) then
